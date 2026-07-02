@@ -18,6 +18,18 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
+def _quote_payload(quote) -> dict[str, Any]:
+    return {
+        "symbol": quote.symbol,
+        "last": quote.last,
+        "bid": quote.bid,
+        "ask": quote.ask,
+        "volume": quote.volume,
+        "timestamp": quote.timestamp.isoformat(),
+        "source": quote.source,
+    }
+
+
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
     await websocket.accept()
@@ -40,6 +52,21 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         {"type": "order_update", "data": order.model_dump(mode="json")}
                     )
 
+    async def broadcast_quotes() -> None:
+        data_sync = getattr(state, "data_sync", None)
+        if data_sync is None:
+            return
+        while True:
+            await asyncio.sleep(5.0)
+            for symbol in list(subscriptions):
+                try:
+                    quote = await asyncio.to_thread(data_sync.get_quote, symbol)
+                except Exception as exc:
+                    logger.debug("Quote fetch failed for %s: %s", symbol, exc)
+                    continue
+                if quote is not None:
+                    await queue.put({"type": "quote", "data": _quote_payload(quote)})
+
     async def sender() -> None:
         while True:
             message = await queue.get()
@@ -47,6 +74,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
 
     sender_task = asyncio.create_task(sender())
     order_task = asyncio.create_task(broadcast_orders())
+    quote_task = asyncio.create_task(broadcast_quotes())
 
     try:
         while True:
@@ -68,6 +96,18 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     start = end - timedelta(days=30)
                     bars = state.storage.get_history(symbol, "1d", start, end)
                     await state.feed.start_symbol(symbol, bars)
+
+                    data_sync = getattr(state, "data_sync", None)
+                    if data_sync is not None:
+                        try:
+                            quote = await asyncio.to_thread(data_sync.get_quote, symbol)
+                            if quote is not None:
+                                await queue.put(
+                                    {"type": "quote", "data": _quote_payload(quote)}
+                                )
+                        except Exception as exc:
+                            logger.debug("Initial quote failed for %s: %s", symbol, exc)
+
                 await websocket.send_text(
                     json.dumps({"type": "subscribed", "symbol": symbol})
                 )
@@ -89,10 +129,11 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     finally:
         sender_task.cancel()
         order_task.cancel()
+        quote_task.cancel()
         for symbol in subscriptions:
             state.feed.unsubscribe(symbol, on_tick)
             await state.feed.stop_symbol(symbol)
-        for task in (sender_task, order_task):
+        for task in (sender_task, order_task, quote_task):
             try:
                 await task
             except asyncio.CancelledError:

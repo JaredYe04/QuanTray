@@ -1,0 +1,47 @@
+services:
+  quantray-api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: api
+    container_name: quantray-api
+    ports:
+      - "8765:8765"
+    environment:
+      QUANTRAY_API_HOST: "0.0.0.0"
+      QUANTRAY_API_PORT: "8765"
+      QUANTRAY_DATA_DIR: "/data/storage"
+    volumes:
+      - quantray-data:/data/storage
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/v1/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  quantray-nginx:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      target: nginx-proxy
+    container_name: quantray-nginx
+    profiles:
+      - nginx
+    ports:
+      - "8080:80"
+    depends_on:
+      quantray-api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  quantray-data:
+    driver: local

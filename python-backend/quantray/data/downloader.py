@@ -6,22 +6,33 @@ import csv
 import logging
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Iterable
+from typing import Callable, Iterable
 
 import numpy as np
 import pandas as pd
 
+from quantray.data.finnhub_data import FinnhubDataClient
+from quantray.data.yahoo_chart import YahooChartClient
 from quantray.models import Bar
 
 logger = logging.getLogger(__name__)
 
 
 class DataDownloader:
-    """Download and persist OHLCV bars via yfinance with offline fallbacks."""
+    """Multi-provider OHLCV downloader with local cache and demo fallback."""
 
-    def __init__(self, storage_dir: Path, use_mock_on_failure: bool = True) -> None:
+    def __init__(
+        self,
+        storage_dir: Path,
+        *,
+        use_mock_on_failure: bool = True,
+        yahoo: YahooChartClient | None = None,
+        finnhub: FinnhubDataClient | None = None,
+    ) -> None:
         self.storage_dir = storage_dir
         self.use_mock_on_failure = use_mock_on_failure
+        self.yahoo = yahoo or YahooChartClient()
+        self.finnhub = finnhub or FinnhubDataClient()
         self.storage_dir.mkdir(parents=True, exist_ok=True)
 
     def download_bars(
@@ -30,22 +41,45 @@ class DataDownloader:
         start: datetime,
         end: datetime,
         interval: str = "1d",
-    ) -> list[Bar]:
+    ) -> tuple[list[Bar], str]:
         symbol = symbol.upper()
-        try:
-            return self._download_yfinance(symbol, start, end, interval)
-        except Exception as exc:
-            logger.warning("yfinance download failed for %s: %s", symbol, exc)
-            cached = self.load_bars(symbol, interval, fmt="parquet")
-            if cached:
-                return self._filter_bars(cached, start, end)
-            cached = self.load_bars(symbol, interval, fmt="csv")
-            if cached:
-                return self._filter_bars(cached, start, end)
-            if self.use_mock_on_failure:
-                logger.info("Generating mock bars for %s", symbol)
-                return self.generate_mock_bars(symbol, start, end, interval)
-            raise
+        providers: list[tuple[str, Callable[[], list[Bar]]]] = [
+            ("yahoo", lambda: self.yahoo.download_bars(symbol, start, end, interval)),
+        ]
+        if self.finnhub.is_configured:
+            providers.append(
+                ("finnhub", lambda: self.finnhub.download_bars(symbol, start, end, interval)),
+            )
+        providers.append(
+            ("yfinance", lambda: self._download_yfinance(symbol, start, end, interval)),
+        )
+
+        for source, fetch in providers:
+            try:
+                bars = fetch()
+                if bars:
+                    self.save_bars(bars, symbol, interval, fmt="parquet")
+                    return bars, source
+            except Exception as exc:
+                logger.warning("%s download failed for %s: %s", source, symbol, exc)
+
+        cached = self.load_bars(symbol, interval, fmt="parquet")
+        if cached:
+            filtered = self._filter_bars(cached, start, end)
+            if filtered:
+                return filtered, "cache"
+
+        cached = self.load_bars(symbol, interval, fmt="csv")
+        if cached:
+            filtered = self._filter_bars(cached, start, end)
+            if filtered:
+                return filtered, "cache"
+
+        if self.use_mock_on_failure:
+            logger.info("Generating demo bars for %s", symbol)
+            return self.generate_mock_bars(symbol, start, end, interval), "demo"
+
+        return [], "none"
 
     def _download_yfinance(
         self,

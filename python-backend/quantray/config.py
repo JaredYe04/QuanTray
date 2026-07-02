@@ -25,6 +25,10 @@ class Settings(BaseSettings):
     api_host: str = "127.0.0.1"
     api_port: int = 8765
     data_dir: Path = Field(default_factory=_default_data_dir)
+    database_url: str | None = Field(
+        default=None,
+        description="Optional SQLAlchemy URL; defaults to sqlite under data_dir/quantray.db",
+    )
     cors_origins: list[str] = Field(
         default_factory=lambda: [
             "http://localhost:1420",
@@ -34,7 +38,10 @@ class Settings(BaseSettings):
     )
     initial_cash: float = 100_000.0
     commission_rate: float = 0.0002
-    use_mock_data: bool = False
+    finnhub_api_key: str | None = Field(
+        default=None,
+        description="Optional Finnhub API key (60 calls/min free tier)",
+    )
     secrets_file: Path = Field(
         default_factory=lambda: Path(__file__).resolve().parents[2] / "data" / "secrets.enc"
     )

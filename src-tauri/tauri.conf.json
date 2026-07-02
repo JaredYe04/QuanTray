@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "com.quantray.app",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "pnpm run dev:web",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "pnpm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -30,6 +30,12 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "../python-backend/quantray/": "python-backend/quantray/",
+      "../python-backend/main.py": "python-backend/main.py",
+      "../python-backend/requirements.txt": "python-backend/requirements.txt",
+      "../python-backend/strategies/": "python-backend/strategies/"
+    }
   }
 }

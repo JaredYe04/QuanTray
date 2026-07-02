@@ -1,4 +1,4 @@
-"""Cached bar storage backed by parquet files."""
+"""Cached bar storage backed by SQLite with sync-on-miss."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Callable
 
 from quantray.data.downloader import DataDownloader
+from quantray.data.sync import DataSyncService
 from quantray.models import Bar
 
 CacheKey = tuple[str, str, str, str]
@@ -20,10 +21,13 @@ class DataStorage:
         data_dir: Path,
         downloader: DataDownloader | None = None,
         use_mock_on_failure: bool = True,
+        sync_service: DataSyncService | None = None,
     ) -> None:
         self.data_dir = data_dir
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.downloader = downloader or DataDownloader(data_dir, use_mock_on_failure=use_mock_on_failure)
+        self.sync_service = sync_service
+        self.use_mock_on_failure = use_mock_on_failure
         self._cache: dict[CacheKey, list[Bar]] = {}
 
     def get_history(
@@ -45,9 +49,14 @@ class DataStorage:
         if not refresh and cache_key in self._cache:
             return list(self._cache[cache_key])
 
+        if self.sync_service is not None:
+            bars = self.sync_service.get_bars(symbol, interval, start, end, refresh=refresh)
+            self._cache[cache_key] = bars
+            return list(bars)
+
         bars = self.load_bars(symbol, interval)
         if not bars or refresh:
-            bars = self.downloader.download_bars(symbol, start, end, interval)
+            bars, _source = self.downloader.download_bars(symbol, start, end, interval)
             if bars:
                 self.save_bars(bars, symbol, interval)
 

@@ -231,11 +231,26 @@ class EventDrivenBacktestEngine:
         assert self._portfolio is not None
         timestamp = self.current_time or config.end
         final_account = self._portfolio.get_account_info(self._last_prices, timestamp)
-        metrics = calculate_metrics(self._portfolio.equity_curve, self._trades)
+
+        def _point_time(point: dict) -> datetime:
+            value = point["timestamp"]
+            if isinstance(value, datetime):
+                return value
+            return datetime.fromisoformat(str(value).replace("Z", ""))
+
+        equity_curve = [
+            point
+            for point in self._portfolio.equity_curve
+            if config.start <= _point_time(point) <= config.end
+        ]
+        if not equity_curve:
+            equity_curve = self._portfolio.equity_curve
+
+        metrics = calculate_metrics(equity_curve, self._trades)
         return BacktestResult(
             config=config,
             metrics=metrics,
-            equity_curve=self._portfolio.equity_curve,
+            equity_curve=equity_curve,
             trades=self._trades,
             final_account=final_account,
         )
@@ -248,6 +263,6 @@ class EventDrivenBacktestEngine:
         filtered = [
             event
             for event in events
-            if config.start <= event.timestamp <= config.end and event.symbol == config.symbol
+            if event.timestamp <= config.end and event.symbol == config.symbol
         ]
         return sorted(filtered, key=lambda item: item.timestamp)

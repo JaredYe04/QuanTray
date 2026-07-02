@@ -112,6 +112,17 @@ class ExecutionEngine:
     def get_all_orders(self) -> list[Order]:
         return list(self._orders.values())
 
+    def get_account(self):
+        return self.broker.get_account()
+
+    def get_positions(self):
+        return self.broker.get_positions()
+
+    def get_trades(self) -> list[Trade]:
+        if hasattr(self.broker, "get_trades"):
+            return self.broker.get_trades()
+        return []
+
     def get_orders_by_status(self, status: OrderStatus) -> list[Order]:
         return [o for o in self._orders.values() if o.status == status]
 

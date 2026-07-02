@@ -1,0 +1,83 @@
+/* QuanTray design tokens — frozen names per docs/INTEGRATION.md */
+
+:root,
+[data-theme="dark"] {
+  --font-size-base: 21px;
+
+  --bg-primary: #0a0e14;
+  --bg-secondary: #121a24;
+  --bg-tertiary: #1c2634;
+  --bg-hover: #263044;
+
+  --border: #2a3848;
+  --border-light: #3d5068;
+
+  --text-primary: #eef2f7;
+  --text-secondary: #a8b8cc;
+  --text-muted: #6b7d94;
+
+  --accent: #4d9fff;
+  --accent-hover: #3b8ce8;
+  --accent-muted: rgba(77, 159, 255, 0.18);
+
+  --color-up: #ef4444;
+  --color-down: #22c55e;
+  --color-up-muted: rgba(239, 68, 68, 0.18);
+  --color-down-muted: rgba(34, 197, 94, 0.18);
+
+  --success: #22c55e;
+  --success-muted: rgba(34, 197, 94, 0.18);
+  --danger: #ef4444;
+  --danger-muted: rgba(239, 68, 68, 0.18);
+  --warning: #f59e0b;
+
+  --sidebar-width: 260px;
+  --header-height: 56px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="light"] {
+  --bg-primary: #f8fafc;
+  --bg-secondary: #ffffff;
+  --bg-tertiary: #f1f5f9;
+  --bg-hover: #e2e8f0;
+
+  --border: #e2e8f0;
+  --border-light: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #94a3b8;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-muted: rgba(37, 99, 235, 0.12);
+
+  --success-muted: rgba(34, 197, 94, 0.12);
+  --danger-muted: rgba(239, 68, 68, 0.12);
+}
+
+[data-price-scheme="us"] {
+  --color-up: #22c55e;
+  --color-down: #ef4444;
+  --color-up-muted: rgba(34, 197, 94, 0.15);
+  --color-down-muted: rgba(239, 68, 68, 0.15);
+}
+
+[data-font-size="sm"] {
+  --font-size-base: 16px;
+}
+
+[data-font-size="md"] {
+  --font-size-base: 18px;
+}
+
+[data-font-size="lg"] {
+  --font-size-base: 21px;
+}
+
+[data-font-size="xl"] {
+  --font-size-base: 23px;
+}

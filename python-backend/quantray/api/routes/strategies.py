@@ -12,10 +12,4 @@ router = APIRouter(tags=["strategies"])
 
 @router.get("/strategies", response_model=list[StrategyMeta])
 def list_strategies(state: AppState = Depends(get_state)) -> list[StrategyMeta]:
-    try:
-        from quantray.strategies.registry import StrategyRegistry
-
-        registry = StrategyRegistry()
-        return registry.list_strategies()
-    except ImportError:
-        return state.broker.get_strategies()
+    return state.strategy_loader.list_strategies()

@@ -97,16 +97,49 @@ class MockBrokerAdapter(BaseBrokerAdapter):
 
     def get_account(self) -> AccountInfo:
         now = _utcnow()
-        positions_value = sum(
-            pos.volume * self._prices.get(pos.symbol, pos.avg_price)
-            for pos in self._positions.values()
-        )
+        positions: list[Position] = []
+        positions_value = 0.0
+        for pos in self._positions.values():
+            mark = self._prices.get(pos.symbol, pos.avg_price)
+            unrealized = (mark - pos.avg_price) * pos.volume if pos.volume else 0.0
+            positions.append(
+                Position(
+                    symbol=pos.symbol,
+                    volume=pos.volume,
+                    avg_price=pos.avg_price,
+                    pnl=unrealized,
+                    realized_pnl=pos.realized_pnl,
+                    updated_at=pos.updated_at,
+                )
+            )
+            positions_value += pos.volume * mark
         return AccountInfo(
             cash_balance=self._cash,
             total_asset=self._cash + positions_value,
-            positions=self.get_positions(),
+            positions=positions,
             timestamp=now,
         )
+
+    def restore_state(
+        self,
+        *,
+        cash: float,
+        positions: list[Position],
+        trades: list[Trade] | None = None,
+        prices: dict[str, float] | None = None,
+        initial_cash: float | None = None,
+    ) -> None:
+        self._cash = cash
+        self._positions = {p.symbol: p.model_copy(deep=True) for p in positions}
+        self._trades = list(trades or [])
+        self._orders = {}
+        if prices:
+            self._prices.update(prices)
+        if initial_cash is not None:
+            self.initial_cash = initial_cash
+
+    def export_trades(self) -> list[Trade]:
+        return list(self._trades)
 
     def subscribe_market_data(
         self,

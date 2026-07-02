@@ -1,0 +1,746 @@
+openapi: 3.1.0
+info:
+  title: QuanTray API
+  description: REST and WebSocket API for the QuanTray quantitative trading platform.
+  version: 0.1.0
+servers:
+  - url: http://127.0.0.1:8765
+    description: Local development / desktop sidecar
+  - url: http://localhost:8765
+    description: Docker / local network
+tags:
+  - name: health
+  - name: account
+  - name: orders
+  - name: trades
+  - name: history
+  - name: backtest
+  - name: strategies
+  - name: alerts
+  - name: symbols
+  - name: quotes
+  - name: data
+  - name: watchlists
+  - name: websocket
+paths:
+  /api/v1/health:
+    get:
+      tags: [health]
+      summary: Health check
+      operationId: healthCheck
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+  /api/v1/account:
+    get:
+      tags: [account]
+      summary: Get account summary
+      operationId: getAccount
+      responses:
+        "200":
+          description: Account information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountInfo"
+  /api/v1/positions:
+    get:
+      tags: [account]
+      summary: List open positions
+      operationId: getPositions
+      responses:
+        "200":
+          description: Position list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Position"
+  /api/v1/order:
+    post:
+      tags: [orders]
+      summary: Submit a new order
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrderRequest"
+      responses:
+        "201":
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+  /api/v1/order/{order_id}:
+    get:
+      tags: [orders]
+      summary: Get order by ID
+      operationId: getOrder
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Order details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Order not found
+    delete:
+      tags: [orders]
+      summary: Cancel an order
+      operationId: cancelOrder
+      parameters:
+        - $ref: "#/components/parameters/OrderId"
+      responses:
+        "200":
+          description: Cancelled order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        "404":
+          description: Order not found
+  /api/v1/trades:
+    get:
+      tags: [trades]
+      summary: List executed trades
+      operationId: listTrades
+      responses:
+        "200":
+          description: Trade history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Trade"
+  /api/v1/history:
+    get:
+      tags: [history]
+      summary: Historical OHLCV bars
+      operationId: getHistory
+      parameters:
+        - name: symbol
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          example: AAPL
+        - name: interval
+          in: query
+          schema:
+            type: string
+            default: "1d"
+          example: "1d"
+        - name: start
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: end
+          in: query
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: Bar series
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Bar"
+  /api/v1/backtest:
+    post:
+      tags: [backtest]
+      summary: Run a backtest
+      operationId: runBacktest
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BacktestConfig"
+      responses:
+        "200":
+          description: Backtest result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BacktestResult"
+  /api/v1/strategies:
+    get:
+      tags: [strategies]
+      summary: List available strategies
+      operationId: listStrategies
+      responses:
+        "200":
+          description: Strategy catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StrategyMeta"
+  /api/v1/alerts:
+    get:
+      tags: [alerts]
+      summary: List risk and system alerts
+      operationId: listAlerts
+      responses:
+        "200":
+          description: Alert events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AlertEvent"
+  /api/v1/audit:
+    get:
+      tags: [alerts]
+      summary: List audit log entries
+      operationId: listAuditLog
+      responses:
+        "200":
+          description: Audit log
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLogEntry"
+  /api/v1/symbols:
+    get:
+      tags: [symbols]
+      summary: Search tradable symbols
+      operationId: listSymbols
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Filter by symbol or name substring
+        - name: asset_class
+          in: query
+          schema:
+            type: string
+            enum: [stock, etf, index, fund]
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Matching instruments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InstrumentInfo"
+        "503":
+          description: Data sync service not initialized
+  /api/v1/quote:
+    get:
+      tags: [quotes]
+      summary: Latest market quote for a symbol
+      operationId: getQuote
+      parameters:
+        - name: symbol
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          example: AAPL
+      responses:
+        "200":
+          description: Real-time or cached quote
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketQuoteResponse"
+        "404":
+          description: No quote available for symbol
+        "503":
+          description: Data sync service not initialized
+  /api/v1/data/sync:
+    post:
+      tags: [data]
+      summary: Sync OHLCV bars into local cache
+      operationId: syncData
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataSyncRequest"
+      responses:
+        "200":
+          description: Sync result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSyncResponse"
+        "503":
+          description: Data sync service not initialized
+  /api/v1/watchlists:
+    get:
+      tags: [watchlists]
+      summary: List all watchlists
+      operationId: listWatchlists
+      responses:
+        "200":
+          description: Watchlists with symbols
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WatchlistResponse"
+        "503":
+          description: Database session not initialized
+    post:
+      tags: [watchlists]
+      summary: Create a watchlist
+      operationId: createWatchlist
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WatchlistCreateRequest"
+      responses:
+        "201":
+          description: Created watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        "503":
+          description: Database session not initialized
+  /api/v1/watchlists/{watchlist_id}/symbols:
+    post:
+      tags: [watchlists]
+      summary: Add a symbol to a watchlist
+      operationId: addWatchlistSymbol
+      parameters:
+        - $ref: "#/components/parameters/WatchlistId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WatchlistSymbolRequest"
+      responses:
+        "200":
+          description: Updated watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
+        "404":
+          description: Watchlist not found
+        "503":
+          description: Database session not initialized
+  /api/v1/watchlists/{watchlist_id}/symbols/{symbol}:
+    delete:
+      tags: [watchlists]
+      summary: Remove a symbol from a watchlist
+      operationId: removeWatchlistSymbol
+      parameters:
+        - $ref: "#/components/parameters/WatchlistId"
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+          example: AAPL
+      responses:
+        "204":
+          description: Symbol removed
+        "404":
+          description: Watchlist item not found
+        "503":
+          description: Database session not initialized
+  /ws:
+    get:
+      tags: [websocket]
+      summary: Real-time market data and order updates
+      description: |
+        WebSocket endpoint. Send JSON messages with an `action` field:
+        - `subscribe` / `unsubscribe` with `symbol`
+        - `ping` for keepalive
+      operationId: websocketStream
+      responses:
+        "101":
+          description: Switching Protocols
+components:
+  parameters:
+    OrderId:
+      name: order_id
+      in: path
+      required: true
+      schema:
+        type: string
+    WatchlistId:
+      name: watchlist_id
+      in: path
+      required: true
+      schema:
+        type: integer
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        service:
+          type: string
+          example: QuanTray
+        version:
+          type: string
+          example: "0.1.0"
+        timestamp:
+          type: string
+          format: date-time
+    OrderSide:
+      type: string
+      enum: [buy, sell]
+    OrderType:
+      type: string
+      enum: [market, limit]
+    OrderStatus:
+      type: string
+      enum: [pending, submitted, partial, filled, cancelled, rejected]
+    OrderRequest:
+      type: object
+      required: [symbol, side, volume]
+      properties:
+        symbol:
+          type: string
+        side:
+          $ref: "#/components/schemas/OrderSide"
+        type:
+          $ref: "#/components/schemas/OrderType"
+        volume:
+          type: number
+        price:
+          type: number
+          nullable: true
+        client_order_id:
+          type: string
+          nullable: true
+    Order:
+      allOf:
+        - $ref: "#/components/schemas/OrderRequest"
+        - type: object
+          required: [order_id, status, timestamp, filled_volume]
+          properties:
+            order_id:
+              type: string
+            filled_volume:
+              type: number
+            status:
+              $ref: "#/components/schemas/OrderStatus"
+            timestamp:
+              type: string
+              format: date-time
+            exchange_id:
+              type: string
+              nullable: true
+    Trade:
+      type: object
+      required: [trade_id, order_id, symbol, side, price, volume, timestamp]
+      properties:
+        trade_id:
+          type: string
+        order_id:
+          type: string
+        symbol:
+          type: string
+        side:
+          $ref: "#/components/schemas/OrderSide"
+        price:
+          type: number
+        volume:
+          type: number
+        commission:
+          type: number
+        timestamp:
+          type: string
+          format: date-time
+    Position:
+      type: object
+      required: [symbol, volume, avg_price, updated_at]
+      properties:
+        symbol:
+          type: string
+        volume:
+          type: number
+        avg_price:
+          type: number
+        pnl:
+          type: number
+        realized_pnl:
+          type: number
+        updated_at:
+          type: string
+          format: date-time
+    AccountInfo:
+      type: object
+      required: [cash_balance, total_asset, timestamp]
+      properties:
+        cash_balance:
+          type: number
+        total_asset:
+          type: number
+        positions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Position"
+        timestamp:
+          type: string
+          format: date-time
+    Bar:
+      type: object
+      required: [timestamp, symbol, open, high, low, close, volume]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        symbol:
+          type: string
+        open:
+          type: number
+        high:
+          type: number
+        low:
+          type: number
+        close:
+          type: number
+        volume:
+          type: number
+    BacktestConfig:
+      type: object
+      required: [symbol, start, end]
+      properties:
+        symbol:
+          type: string
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+        initial_cash:
+          type: number
+          default: 100000
+        commission_rate:
+          type: number
+          default: 0.0002
+        slippage_rate:
+          type: number
+          default: 0.001
+        interval:
+          type: string
+          default: "1d"
+        mode:
+          type: string
+          enum: [bar, tick, vectorized]
+          default: bar
+    PerformanceMetrics:
+      type: object
+      properties:
+        total_return:
+          type: number
+        annual_return:
+          type: number
+        sharpe_ratio:
+          type: number
+        max_drawdown:
+          type: number
+        win_rate:
+          type: number
+        total_trades:
+          type: integer
+        profit_factor:
+          type: number
+    BacktestResult:
+      type: object
+      properties:
+        config:
+          $ref: "#/components/schemas/BacktestConfig"
+        metrics:
+          $ref: "#/components/schemas/PerformanceMetrics"
+        equity_curve:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Trade"
+        final_account:
+          $ref: "#/components/schemas/AccountInfo"
+    StrategyMeta:
+      type: object
+      required: [name, version, description]
+      properties:
+        name:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        params:
+          type: object
+          additionalProperties: true
+    AlertEvent:
+      type: object
+      required: [id, timestamp, level, category, message]
+      properties:
+        id:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+        level:
+          type: string
+          enum: [info, warning, critical]
+        category:
+          type: string
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+    AuditLogEntry:
+      type: object
+      required: [timestamp, source, action]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        source:
+          type: string
+        action:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+    InstrumentInfo:
+      type: object
+      required: [symbol, name, asset_class, exchange, currency]
+      properties:
+        symbol:
+          type: string
+          example: AAPL
+        name:
+          type: string
+          example: Apple Inc.
+        asset_class:
+          type: string
+          enum: [stock, etf, index, fund]
+        exchange:
+          type: string
+          example: NASDAQ
+        currency:
+          type: string
+          example: USD
+    MarketQuoteResponse:
+      type: object
+      required: [symbol, last, bid, ask, volume, timestamp, source]
+      properties:
+        symbol:
+          type: string
+        last:
+          type: number
+        bid:
+          type: number
+        ask:
+          type: number
+        volume:
+          type: number
+        timestamp:
+          type: string
+          format: date-time
+        source:
+          type: string
+          example: alpaca
+    DataSyncRequest:
+      type: object
+      required: [symbol]
+      properties:
+        symbol:
+          type: string
+          minLength: 1
+        interval:
+          type: string
+          enum: [1m, 5m, 1d, 1wk, 1mo]
+          default: "1d"
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+    DataSyncResponse:
+      type: object
+      required: [symbol, interval, bars_synced, source]
+      properties:
+        symbol:
+          type: string
+        interval:
+          type: string
+        bars_synced:
+          type: integer
+        source:
+          type: string
+          example: yfinance
+    WatchlistCreateRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 128
+    WatchlistSymbolRequest:
+      type: object
+      required: [symbol]
+      properties:
+        symbol:
+          type: string
+          minLength: 1
+    WatchlistResponse:
+      type: object
+      required: [id, name, symbols]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        symbols:
+          type: array
+          items:
+            type: string

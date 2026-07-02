@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, Query
 
+from quantray.utils.datetime_utils import normalize_dt
+
 from quantray.api.deps import AppState, get_state
 from quantray.models import Bar
 
@@ -18,8 +20,11 @@ def get_history(
     interval: str = Query("1d"),
     start: datetime | None = Query(None),
     end: datetime | None = Query(None),
+    refresh: bool = Query(False),
     state: AppState = Depends(get_state),
 ) -> list[Bar]:
-    end_dt = end or datetime.now(timezone.utc).replace(tzinfo=None)
-    start_dt = start or (end_dt - timedelta(days=365))
-    return state.storage.get_history(symbol, interval, start_dt, end_dt)
+    end_dt = normalize_dt(end) or datetime.now(timezone.utc).replace(tzinfo=None)
+    start_dt = normalize_dt(start) or (end_dt - timedelta(days=365))
+    return state.storage.get_history(
+        symbol, interval, start_dt, end_dt, refresh=refresh
+    )

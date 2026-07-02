@@ -6,7 +6,9 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from quantray.utils.datetime_utils import normalize_dt
 
 
 class OrderSide(str, Enum):
@@ -109,6 +111,15 @@ class AccountInfo(BaseModel):
     total_asset: float
     positions: list[Position] = Field(default_factory=list)
     timestamp: datetime
+    account_id: int | None = None
+    account_name: str | None = None
+    daily_pnl: float | None = None
+    daily_pnl_pct: float | None = None
+    prev_daily_pnl: float | None = None
+    prev_daily_pnl_pct: float | None = None
+    initial_cash: float | None = None
+    total_return_pct: float | None = None
+    annual_return_pct: float | None = None
 
 
 class BacktestConfig(BaseModel):
@@ -120,6 +131,15 @@ class BacktestConfig(BaseModel):
     slippage_rate: float = 0.001
     interval: str = "1d"
     mode: str = "bar"  # bar | tick | vectorized
+    strategy_name: str = "double_ma"
+    strategy_params: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("start", "end", mode="before")
+    @classmethod
+    def _normalize_dates(cls, v: datetime) -> datetime:
+        if isinstance(v, datetime):
+            return normalize_dt(v) or v
+        return v
 
 
 class PerformanceMetrics(BaseModel):
@@ -176,3 +196,94 @@ class AuditLogEntry(BaseModel):
     source: str
     action: str
     details: dict[str, Any] = Field(default_factory=dict)
+
+
+class AppLogEntry(BaseModel):
+    id: int
+    level: str
+    logger: str
+    message: str
+    timestamp: datetime
+
+
+class MarketQuoteResponse(BaseModel):
+    symbol: str
+    last: float
+    bid: float
+    ask: float
+    volume: float
+    timestamp: datetime
+    source: str
+    market_session: str = "unknown"
+
+
+class InstrumentInfo(BaseModel):
+    symbol: str
+    name: str
+    name_en: str = ""
+    name_zh: str = ""
+    short_name: str = ""
+    asset_class: str
+    exchange: str
+    currency: str
+    tags: list[str] = Field(default_factory=list)
+
+
+class InstrumentUpdateRequest(BaseModel):
+    name_en: str | None = None
+    name_zh: str | None = None
+    short_name: str | None = None
+    tags: list[str] | None = None
+
+
+class EquitySnapshot(BaseModel):
+    timestamp: datetime
+    total_asset: float
+    cash_balance: float
+    unrealized_pnl: float = 0.0
+
+
+class WatchlistResponse(BaseModel):
+    id: int
+    name: str
+    symbols: list[str]
+
+
+class SimulatedAccountSummary(BaseModel):
+    id: int
+    name: str
+    initial_cash: float
+    cash_balance: float
+    total_asset: float
+    strategy_name: str = ""
+    seed_mode: str = "blank"
+    seed_symbol: str = ""
+    created_at: datetime
+    updated_at: datetime
+    is_active: bool = False
+
+
+class SimulatedAccountCreate(BaseModel):
+    name: str
+    mode: str = "blank"  # blank | backtest
+    initial_cash: float = 100_000.0
+    strategy_name: str = "double_ma"
+    strategy_params: dict[str, Any] = Field(default_factory=dict)
+    seed_symbol: str = "SPY"
+    seed_symbols: list[str] = Field(default_factory=list)
+    seed_preset: str = "1m"  # 1w | 1m | 1q | 6m | 1y
+    commission_rate: float = 0.0002
+    slippage_rate: float = 0.001
+
+
+class SimulatedAccountUpdate(BaseModel):
+    name: str | None = None
+    strategy_name: str | None = None
+    strategy_params: dict[str, Any] | None = None
+
+
+class DataSyncResponse(BaseModel):
+    symbol: str
+    interval: str
+    bars_synced: int
+    source: str
